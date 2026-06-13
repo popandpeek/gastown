@@ -176,6 +176,73 @@ func TestParseMemoryKey(t *testing.T) {
 	}
 }
 
+func TestParseKvListJSON(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    map[string]string
+		wantErr bool
+	}{
+		{
+			name:  "all string values",
+			input: `{"memory.feedback.rule1": "don't do X", "memory.general.tip": "use Y"}`,
+			want: map[string]string{
+				"memory.feedback.rule1": "don't do X",
+				"memory.general.tip":    "use Y",
+			},
+		},
+		{
+			name:  "numeric value tolerated",
+			input: `{"memory.general.count": 42, "memory.general.normal": "ok"}`,
+			want: map[string]string{
+				"memory.general.count":  "42",
+				"memory.general.normal": "ok",
+			},
+		},
+		{
+			name:  "boolean value tolerated",
+			input: `{"memory.general.flag": true, "memory.general.other": "text"}`,
+			want: map[string]string{
+				"memory.general.flag":  "true",
+				"memory.general.other": "text",
+			},
+		},
+		{
+			name:    "invalid json returns error",
+			input:   `{not valid json`,
+			wantErr: true,
+		},
+		{
+			name:  "empty object",
+			input: `{}`,
+			want:  map[string]string{},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseKvListJSON([]byte(tt.input))
+			if (err != nil) != tt.wantErr {
+				t.Errorf("parseKvListJSON() error = %v, wantErr %v", err, tt.wantErr)
+				return
+			}
+			if tt.wantErr {
+				return
+			}
+			if len(got) != len(tt.want) {
+				t.Errorf("parseKvListJSON() len = %d, want %d", len(got), len(tt.want))
+			}
+			for k, wantV := range tt.want {
+				if gotV, ok := got[k]; !ok {
+					t.Errorf("parseKvListJSON() missing key %q", k)
+				} else if gotV != wantV {
+					t.Errorf("parseKvListJSON()[%q] = %q, want %q", k, gotV, wantV)
+				}
+			}
+		})
+	}
+}
+
 func TestMemTypeRank(t *testing.T) {
 	// feedback should come before general
 	if memTypeRank("feedback") >= memTypeRank("general") {

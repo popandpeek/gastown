@@ -222,10 +222,27 @@ func bdKvListJSON() (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parseKvListJSON(out)
+}
 
-	var kvs map[string]string
-	if err := json.Unmarshal(out, &kvs); err != nil {
+// parseKvListJSON parses the JSON output of bd kv list --json into a string map.
+// It tolerates non-string JSON values (numbers, booleans) by converting them to
+// their string representation, preventing crashes from malformed KV records.
+func parseKvListJSON(data []byte) (map[string]string, error) {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("parsing kv list: %w", err)
+	}
+
+	kvs := make(map[string]string, len(raw))
+	for k, v := range raw {
+		var s string
+		if err := json.Unmarshal(v, &s); err == nil {
+			kvs[k] = s
+		} else {
+			// Non-string value (number, bool, etc.) — use raw JSON representation
+			kvs[k] = strings.Trim(string(v), `"`)
+		}
 	}
 	return kvs, nil
 }
